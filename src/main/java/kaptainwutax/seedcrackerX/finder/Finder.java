@@ -1,6 +1,7 @@
 package kaptainwutax.seedcrackerX.finder;
 
 import kaptainwutax.seedcrackerX.config.Config;
+import kaptainwutax.seedcrackerX.finder.bedrock.*;
 import kaptainwutax.seedcrackerX.finder.decorator.DesertWellFinder;
 import kaptainwutax.seedcrackerX.finder.decorator.DungeonFinder;
 import kaptainwutax.seedcrackerX.finder.decorator.EndGatewayFinder;
@@ -133,6 +134,16 @@ public abstract class Finder {
         PILLAGER_OUTPOST(OutpostFinder::create, Category.STRUCTURES, Config.get().outpost, "finder.outposts"),
         IGLOO(IglooFinder::create, Category.STRUCTURES, Config.get().igloo, "finder.igloo"),
         TRIAL_CHAMBERS(TrialChambersFinder::create, Category.STRUCTURES, Config.get().trialChambers, "finder.trialChambers"),
+        MANSION(MansionFinder::create, Category.STRUCTURES, Config.get().mansion, "finder.mansions"),
+        VILLAGE(VillageFinder::create, Category.STRUCTURES, Config.get().village, "finder.villages"),
+        ANCIENT_CITY(AncientCityFinder::create, Category.STRUCTURES, Config.get().ancientCity, "finder.ancientCities"),
+        OCEAN_RUINS(OceanRuinsFinder::create, Category.STRUCTURES, Config.get().oceanRuins, "finder.oceanRuins"),
+        RUINED_PORTAL(RuinedPortalFinder::create, Category.STRUCTURES, Config.get().ruinedPortal, "finder.ruinedPortals"),
+        NETHER_COMPLEXES(NetherComplexFinder::create, Category.STRUCTURES, Config.get().netherComplexes, "finder.netherComplexes"),
+        AMETHYST_GEODE(AmethystGeodeFinder::create, Category.STRUCTURES, Config.get().amethystGeode, "finder.amethystGeodes"),
+        MINESHAFT(MineshaftFinder::create, Category.STRUCTURES, Config.get().mineshaft, "finder.mineshafts"),
+        TRAIL_RUINS(TrailRuinsFinder::create, Category.STRUCTURES, Config.get().trailRuins, "finder.trailRuins"),
+        ABANDONED_CAMP(AbandonedCampFinder::create, Category.STRUCTURES, Config.get().abandonedCamp, "finder.abandonedCamps"),
 
         END_PILLARS(EndPillarsFinder::create, Category.DECORATORS, Config.get().endPillars, "finder.endPillars"),
         END_GATEWAY(EndGatewayFinder::create, Category.DECORATORS, Config.get().endGateway, "finder.endGateways"),

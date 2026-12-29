@@ -30,6 +30,17 @@ public class Config {
     public FeatureToggle outpost = new FeatureToggle(true);
     public FeatureToggle igloo = new FeatureToggle(true);
     public FeatureToggle trialChambers = new FeatureToggle(true);
+    // Additional Bedrock structures
+    public FeatureToggle mansion = new FeatureToggle(true);
+    public FeatureToggle village = new FeatureToggle(true);
+    public FeatureToggle ancientCity = new FeatureToggle(true);
+    public FeatureToggle oceanRuins = new FeatureToggle(true);
+    public FeatureToggle ruinedPortal = new FeatureToggle(true);
+    public FeatureToggle netherComplexes = new FeatureToggle(true);
+    public FeatureToggle amethystGeode = new FeatureToggle(true);
+    public FeatureToggle mineshaft = new FeatureToggle(true);
+    public FeatureToggle trailRuins = new FeatureToggle(true);
+    public FeatureToggle abandonedCamp = new FeatureToggle(true);
     public FeatureToggle endPillars = new FeatureToggle(true);
     public FeatureToggle endGateway = new FeatureToggle(false);
     public FeatureToggle dungeon = new FeatureToggle(true);

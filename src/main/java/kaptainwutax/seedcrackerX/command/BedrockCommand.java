@@ -1,9 +1,12 @@
 package kaptainwutax.seedcrackerX.command;
 
+import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import kaptainwutax.seedcrackerX.SeedCracker;
+import kaptainwutax.seedcrackerX.bedrock.BedrockStructure;
+import kaptainwutax.seedcrackerX.bedrock.BedrockStructureData;
 import kaptainwutax.seedcrackerX.bedrock.BedrockVersion;
 import kaptainwutax.seedcrackerX.config.Config;
 import kaptainwutax.seedcrackerX.util.Log;
@@ -25,20 +28,26 @@ public class BedrockCommand extends ClientCommand {
         builder.then(literal("enable").executes(ctx -> setEnabled(true)));
         builder.then(literal("disable").executes(ctx -> setEnabled(false)));
         builder.then(literal("status").executes(this::status));
+        builder.then(literal("structures").executes(this::structures));
 
+        builder.then(literal("version")
+                .executes(this::versionStatus));
         for (BedrockVersion v : BedrockVersion.values()) {
             builder.then(literal("version")
                     .then(literal(v.name()).executes(ctx -> setVersion(v))));
         }
+
+        builder.then(literal("add")
+                .then(argument("structure", StringArgumentType.word())
+                        .then(argument("x", IntegerArgumentType.integer())
+                                .then(argument("z", IntegerArgumentType.integer())
+                                        .executes(this::addSample)))));
 
         builder.then(literal("crack")
                 .executes(this::crack)
                 .then(argument("low32", StringArgumentType.word()).executes(this::crackWithLow32)));
         builder.then(literal("stop").executes(this::stop));
         builder.then(literal("list").executes(ctx -> {
-            // delegate to data list
-            SeedCracker.get().getDataStorage();
-            // reuse DataCommand logic by calling command directly is messy; just print here
             var s = SeedCracker.get().getDataStorage();
             var bedrock = s.getBedrockStructureData();
             if (bedrock.isEmpty()) {
@@ -60,10 +69,70 @@ public class BedrockCommand extends ClientCommand {
         return 0;
     }
 
+    private int versionStatus(CommandContext<FabricClientCommandSource> context) {
+        Config cfg = Config.get();
+        sendFeedback(Log.translate("bedrock.versionSet").formatted(cfg.getBedrockVersion().label), ChatFormatting.AQUA);
+        return 0;
+    }
+
     private int setVersion(BedrockVersion v) {
         Config.get().setBedrockVersion(v);
         Config.save();
         sendFeedback(Log.translate("bedrock.versionSet").formatted(v.label), ChatFormatting.AQUA);
+        return 0;
+    }
+
+    private int structures(CommandContext<FabricClientCommandSource> context) {
+        sendFeedback(Log.translate("bedrock.structuresTitle"), ChatFormatting.GOLD);
+        for (BedrockStructure s : BedrockStructure.values()) {
+            String line = "- " + s.name().toLowerCase(java.util.Locale.ROOT)
+                    + " | " + s.displayName
+                    + " | " + (s.spacing > 0 ? s.spacing + "/" + s.separation : "special")
+                    + " | grid " + s.grid
+                    + " | " + s.minVersion + "-" + (s.maxVersion == Float.MAX_VALUE ? "+" : s.maxVersion);
+            sendFeedback(line, ChatFormatting.GRAY);
+        }
+        return 0;
+    }
+
+    /** Manual sample entry from F3 coordinates or /locate output for any Bedrock structure. */
+    private int addSample(CommandContext<FabricClientCommandSource> context) {
+        String raw = StringArgumentType.getString(context, "structure");
+        int x = IntegerArgumentType.getInteger(context, "x");
+        int z = IntegerArgumentType.getInteger(context, "z");
+        BedrockStructure base = BedrockStructure.byName(raw);
+        if (base == null) {
+            sendFeedback(Log.translate("bedrock.unknownStructure").formatted(raw), ChatFormatting.RED);
+            return 1;
+        }
+        Config cfg = Config.get();
+        cfg.bedrockMode = true;
+        BedrockVersion version = cfg.getBedrockVersion();
+        BedrockStructure resolved = BedrockStructure.forVersion(base, version);
+        if (resolved == null || !resolved.isAvailable(version)) {
+            sendFeedback(Log.translate("bedrock.unknownStructure").formatted(raw), ChatFormatting.RED);
+            return 1;
+        }
+        int cx = BedrockStructure.chunkOf(x);
+        int cz = BedrockStructure.chunkOf(z);
+        BedrockStructureData bd;
+        if (resolved == BedrockStructure.DESERT_WELL) {
+            bd = BedrockStructureData.desertWell(cx, cz, x & 15, z & 15);
+        } else if (resolved == BedrockStructure.AMETHYST_GEODE || resolved == BedrockStructure.GEODE_117) {
+            bd = BedrockStructureData.amethystGeode(cx, cz, version);
+        } else if (resolved.spType == 4) {
+            bd = BedrockStructureData.fortress114(x, z, version);
+        } else {
+            bd = new BedrockStructureData(resolved, cx, cz, x, z);
+        }
+        if (bd == null || !SeedCracker.get().getDataStorage().addBedrockStructureSample(bd, true)) {
+            sendFeedback(Log.translate("bedrock.unknownStructure").formatted(raw), ChatFormatting.RED);
+            return 1;
+        }
+        sendFeedback(Log.translate("bedrock.added").formatted(resolved.displayName,
+                bd.chunkX, bd.chunkZ, bd.blockX, bd.blockZ), ChatFormatting.GREEN);
+        sendFeedback(Log.translate("bedrock.locatingHint").formatted(resolved.displayName, resolved.locatingHint()), ChatFormatting.GRAY);
+        Config.save();
         return 0;
     }
 

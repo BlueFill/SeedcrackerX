@@ -241,6 +241,34 @@ public class DataStorage {
         }
     }
 
+    private static final java.util.Map<String, kaptainwutax.seedcrackerX.finder.Finder.Type> FEATURE_TO_FINDER_TYPE =
+            java.util.Map.ofEntries(
+                    java.util.Map.entry("buried_treasure", kaptainwutax.seedcrackerX.finder.Finder.Type.BURIED_TREASURE),
+                    java.util.Map.entry("desert_pyramid", kaptainwutax.seedcrackerX.finder.Finder.Type.DESERT_TEMPLE),
+                    java.util.Map.entry("desert_temple", kaptainwutax.seedcrackerX.finder.Finder.Type.DESERT_TEMPLE),
+                    java.util.Map.entry("end_city", kaptainwutax.seedcrackerX.finder.Finder.Type.END_CITY),
+                    java.util.Map.entry("jungle_pyramid", kaptainwutax.seedcrackerX.finder.Finder.Type.JUNGLE_TEMPLE),
+                    java.util.Map.entry("jungle_temple", kaptainwutax.seedcrackerX.finder.Finder.Type.JUNGLE_TEMPLE),
+                    java.util.Map.entry("monument", kaptainwutax.seedcrackerX.finder.Finder.Type.MONUMENT),
+                    java.util.Map.entry("ocean_monument", kaptainwutax.seedcrackerX.finder.Finder.Type.MONUMENT),
+                    java.util.Map.entry("swamp_hut", kaptainwutax.seedcrackerX.finder.Finder.Type.SWAMP_HUT),
+                    java.util.Map.entry("shipwreck", kaptainwutax.seedcrackerX.finder.Finder.Type.SHIPWRECK),
+                    java.util.Map.entry("pillager_outpost", kaptainwutax.seedcrackerX.finder.Finder.Type.PILLAGER_OUTPOST),
+                    java.util.Map.entry("igloo", kaptainwutax.seedcrackerX.finder.Finder.Type.IGLOO),
+                    java.util.Map.entry("desert_well", kaptainwutax.seedcrackerX.finder.Finder.Type.DESERT_WELL),
+                    java.util.Map.entry("mansion", kaptainwutax.seedcrackerX.finder.Finder.Type.MANSION),
+                    java.util.Map.entry("woodland_mansion", kaptainwutax.seedcrackerX.finder.Finder.Type.MANSION),
+                    java.util.Map.entry("village", kaptainwutax.seedcrackerX.finder.Finder.Type.VILLAGE),
+                    java.util.Map.entry("ancient_city", kaptainwutax.seedcrackerX.finder.Finder.Type.ANCIENT_CITY),
+                    java.util.Map.entry("ocean_ruin", kaptainwutax.seedcrackerX.finder.Finder.Type.OCEAN_RUINS),
+                    java.util.Map.entry("ocean_ruins", kaptainwutax.seedcrackerX.finder.Finder.Type.OCEAN_RUINS),
+                    java.util.Map.entry("ruined_portal", kaptainwutax.seedcrackerX.finder.Finder.Type.RUINED_PORTAL),
+                    java.util.Map.entry("trial_chamber", kaptainwutax.seedcrackerX.finder.Finder.Type.TRIAL_CHAMBERS),
+                    java.util.Map.entry("trial_chambers", kaptainwutax.seedcrackerX.finder.Finder.Type.TRIAL_CHAMBERS),
+                    java.util.Map.entry("trail_ruins", kaptainwutax.seedcrackerX.finder.Finder.Type.TRAIL_RUINS),
+                    java.util.Map.entry("abandoned_camp", kaptainwutax.seedcrackerX.finder.Finder.Type.ABANDONED_CAMP)
+            );
+
     private void captureBedrockCandidate(Feature.Data<?> data, boolean log) {
         kaptainwutax.seedcrackerX.config.Config cfg = kaptainwutax.seedcrackerX.config.Config.get();
         if (cfg == null || !cfg.bedrockMode) return;
@@ -251,26 +279,44 @@ public class DataStorage {
             bd = kaptainwutax.seedcrackerX.bedrock.BedrockStructureData.desertWell(
                     well.chunkX, well.chunkZ, well.offsetX, well.offsetZ);
         } else {
-            // Map the Java feature name to a Bedrock structure, respecting the chosen version.
+            // Map the Java feature name explicitly to a Bedrock structure, respecting the chosen version.
             String name = FeatureNames.get(data.feature).toLowerCase(java.util.Locale.ROOT);
-            kaptainwutax.seedcrackerX.finder.Finder.Type type = null;
-            for (kaptainwutax.seedcrackerX.finder.Finder.Type t : kaptainwutax.seedcrackerX.finder.Finder.Type.values()) {
-                String n = t.name().toLowerCase(java.util.Locale.ROOT);
-                if (name.equals(n) || name.contains(n) || n.contains(name)) {
-                    type = t;
-                    break;
-                }
-            }
-            if (type == null && name.contains("desert_pyramid")) type = kaptainwutax.seedcrackerX.finder.Finder.Type.DESERT_TEMPLE;
-            if (type == null && name.contains("jungle_pyramid")) type = kaptainwutax.seedcrackerX.finder.Finder.Type.JUNGLE_TEMPLE;
-            if (type == null && name.contains("monument")) type = kaptainwutax.seedcrackerX.finder.Finder.Type.MONUMENT;
+            kaptainwutax.seedcrackerX.finder.Finder.Type type = FEATURE_TO_FINDER_TYPE.get(name);
             if (type != null) {
                 bd = kaptainwutax.seedcrackerX.bedrock.BedrockStructureData.from(
-                        type, version, data.chunkX, data.chunkZ, data.chunkX * 16 + 8, data.chunkZ * 16 + 8);
+                        type, version, data.chunkX, data.chunkZ,
+                        kaptainwutax.seedcrackerX.bedrock.BedrockStructure.centerBlock(data.chunkX),
+                        kaptainwutax.seedcrackerX.bedrock.BedrockStructure.centerBlock(data.chunkZ));
             }
         }
 
-        if (bd != null && bd.structure.isAvailable(version) && addBedrockStructureData(bd) && log) {
+        recordBedrockSample(bd, version, log);
+    }
+
+    /** Registers a Bedrock structure sample from a dedicated Bedrock finder or the bedrock add command. */
+    public boolean addBedrockStructureSample(kaptainwutax.seedcrackerX.bedrock.BedrockStructure structure,
+                                             int chunkX, int chunkZ, boolean log) {
+        kaptainwutax.seedcrackerX.config.Config cfg = kaptainwutax.seedcrackerX.config.Config.get();
+        if (cfg == null || !cfg.bedrockMode) return false;
+        kaptainwutax.seedcrackerX.bedrock.BedrockVersion version = cfg.getBedrockVersion();
+        kaptainwutax.seedcrackerX.bedrock.BedrockStructure resolved =
+                kaptainwutax.seedcrackerX.bedrock.BedrockStructure.forVersion(structure, version);
+        if (resolved == null || !resolved.isAvailable(version)) return false;
+        return recordBedrockSample(kaptainwutax.seedcrackerX.bedrock.BedrockStructureData.at(resolved, chunkX, chunkZ), version, log);
+    }
+
+    /** Registers a fully specified Bedrock sample (including special-structure offsets). */
+    public boolean addBedrockStructureSample(kaptainwutax.seedcrackerX.bedrock.BedrockStructureData data, boolean log) {
+        kaptainwutax.seedcrackerX.config.Config cfg = kaptainwutax.seedcrackerX.config.Config.get();
+        if (cfg == null || !cfg.bedrockMode) return false;
+        kaptainwutax.seedcrackerX.bedrock.BedrockVersion version = cfg.getBedrockVersion();
+        return recordBedrockSample(data, version, log);
+    }
+
+    private boolean recordBedrockSample(BedrockStructureData bd,
+                                        kaptainwutax.seedcrackerX.bedrock.BedrockVersion version, boolean log) {
+        if (bd == null || !bd.structure.isAvailable(version) || !addBedrockStructureData(bd)) return false;
+        if (log) {
             kaptainwutax.seedcrackerX.util.Log.warn("bedrock.foundStructure", bd.structure.displayName,
                     bd.chunkX, bd.chunkZ, bd.blockX, bd.blockZ);
             int count = bedrockStructureData.size();
@@ -284,6 +330,7 @@ public class DataStorage {
                 bedrockCracker.start(getBedrockStructureData(), version);
             }
         }
+        return true;
     }
 
     public void clear() {
