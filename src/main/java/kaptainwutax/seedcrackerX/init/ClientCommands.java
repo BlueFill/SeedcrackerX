@@ -10,6 +10,8 @@ import kaptainwutax.seedcrackerX.command.GuiCommand;
 import kaptainwutax.seedcrackerX.command.RenderCommand;
 import kaptainwutax.seedcrackerX.command.VersionCommand;
 import kaptainwutax.seedcrackerX.command.BedrockCommand;
+import kaptainwutax.seedcrackerX.command.ExportCommand;
+import kaptainwutax.seedcrackerX.command.ImportCommand;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 
 import java.util.ArrayList;
@@ -28,6 +30,8 @@ public class ClientCommands {
     public static GuiCommand GUI;
     public static DatabaseCommand DATABASE;
     public static BedrockCommand BEDROCK;
+    public static ExportCommand EXPORT;
+    public static ImportCommand IMPORT;
 
     static {
         COMMANDS.add(RENDER = new RenderCommand());
@@ -38,6 +42,8 @@ public class ClientCommands {
         COMMANDS.add(GUI = new GuiCommand());
         COMMANDS.add(DATABASE = new DatabaseCommand());
         COMMANDS.add(BEDROCK = new BedrockCommand());
+        COMMANDS.add(EXPORT = new ExportCommand());
+        COMMANDS.add(IMPORT = new ImportCommand());
     }
 
     public static void registerCommands(CommandDispatcher<FabricClientCommandSource> dispatcher) {

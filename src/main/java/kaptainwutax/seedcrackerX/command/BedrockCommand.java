@@ -1,5 +1,6 @@
 package kaptainwutax.seedcrackerX.command;
 
+import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import kaptainwutax.seedcrackerX.SeedCracker;
@@ -9,6 +10,7 @@ import kaptainwutax.seedcrackerX.util.Log;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.minecraft.ChatFormatting;
 
+import static net.fabricmc.fabric.api.client.command.v2.ClientCommands.argument;
 import static net.fabricmc.fabric.api.client.command.v2.ClientCommands.literal;
 
 public class BedrockCommand extends ClientCommand {
@@ -29,7 +31,9 @@ public class BedrockCommand extends ClientCommand {
                     .then(literal(v.name()).executes(ctx -> setVersion(v))));
         }
 
-        builder.then(literal("crack").executes(this::crack));
+        builder.then(literal("crack")
+                .executes(this::crack)
+                .then(argument("low32", StringArgumentType.word()).executes(this::crackWithLow32)));
         builder.then(literal("stop").executes(this::stop));
         builder.then(literal("list").executes(ctx -> {
             // delegate to data list
@@ -84,6 +88,35 @@ public class BedrockCommand extends ClientCommand {
         sendFeedback(Log.translate("bedrock.startManual").formatted(data.size(), v.label), ChatFormatting.GREEN);
         storage.bedrockCracker.start(data, v);
         return 0;
+    }
+
+    private int crackWithLow32(CommandContext<FabricClientCommandSource> context) {
+        String raw = StringArgumentType.getString(context, "low32");
+        Integer low32 = parseLow32(raw);
+        if (low32 == null) {
+            sendFeedback(Log.translate("bedrock.invalidLow32"), ChatFormatting.RED);
+            return 1;
+        }
+        var storage = SeedCracker.get().getDataStorage();
+        var data = storage.getBedrockStructureData();
+        if (data.isEmpty()) {
+            sendFeedback(Log.translate("bedrock.noData"), ChatFormatting.RED);
+            return 0;
+        }
+        BedrockVersion v = Config.get().getBedrockVersion();
+        sendFeedback(Log.translate("bedrock.startManual").formatted(data.size(), v.label), ChatFormatting.GREEN);
+        storage.bedrockCracker.start(data, v, low32);
+        return 0;
+    }
+
+    private static Integer parseLow32(String raw) {
+        try {
+            long value = Long.decode(raw);
+            if (value < Integer.MIN_VALUE || value > 0xFFFFFFFFL) return null;
+            return (int) value;
+        } catch (NumberFormatException e) {
+            return null;
+        }
     }
 
     private int stop(CommandContext<FabricClientCommandSource> context) {

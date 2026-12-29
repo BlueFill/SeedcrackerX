@@ -142,7 +142,7 @@ public class ConfigScreen {
             SubCategoryBuilder scannedCat = eb.startSubCategory(Component.translatable("data.list.title").append(Component.literal(" (" + scanned.size() + ")")));
             for (var e : scanned) {
                 var d = e.data;
-                String name = d.feature.getName();
+                String name = kaptainwutax.seedcrackerX.util.FeatureNames.get(d.feature);
                 int bx = d.chunkX * 16 + 8;
                 int bz = d.chunkZ * 16 + 8;
                 scannedCat.add(eb.startTextDescription(Component.literal(name + " @ chunk(" + d.chunkX + ", " + d.chunkZ + ") ~ blocks(" + bx + ", " + bz + ")")).build());

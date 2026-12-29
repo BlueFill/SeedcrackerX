@@ -5,9 +5,16 @@ import com.seedfinding.mccore.state.Dimension;
 import com.seedfinding.mccore.version.MCVersion;
 import com.seedfinding.mccore.version.VersionMap;
 import com.seedfinding.mcfeature.structure.RegionStructure;
+import com.seedfinding.mcfeature.structure.Structure;
 import com.seedfinding.mcfeature.structure.UniformStructure;
 
 public class TrialChambers extends UniformStructure<TrialChambers> {
+
+    static {
+        // mc_feature's Structure.CLASS_TO_NAME does not know about TrialChambers;
+        // register it so Structure.getName(TrialChambers.class) and save/restore work.
+        Structure.CLASS_TO_NAME.put(TrialChambers.class, name());
+    }
 
     public static final VersionMap<Config> CONFIGS = new VersionMap<Config>()
             .add(MCVersion.v1_21, new Config(34, 12, 94251327));
@@ -22,6 +29,11 @@ public class TrialChambers extends UniformStructure<TrialChambers> {
 
     public static String name() {
         return "trial_chambers";
+    }
+
+    @Override
+    public String getName() {
+        return name();
     }
 
     @Override

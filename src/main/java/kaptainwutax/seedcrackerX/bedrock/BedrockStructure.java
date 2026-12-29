@@ -8,7 +8,9 @@ import java.util.Locale;
  * Bedrock structure generation parameters, following {@code repos/mcbe-seedcracker/core/data/structures.json}.
  * Regular structures are placed from an MT19937 RNG seeded with
  * {@code worldSeed + (rx * 2570712328 + rz * 4048968661 + salt)}; special structures
- * use the per-chunk decoration or carver RNG.
+ * use the per-chunk decoration or carver RNG; Java LCG structures (Trail Ruins,
+ * Trial Chamber, Abandoned Camp) use the Java 48-bit LCG region seed and depend
+ * only on the lower 48 bits of the 64-bit Bedrock world seed.
  */
 public enum BedrockStructure {
     VILLAGE("Village", 10387312, 34, 8, true, 4, 1.18f, Float.MAX_VALUE, -1),
@@ -30,8 +32,17 @@ public enum BedrockStructure {
     RUINED_PORTAL_NETHER("Ruined Portal (Nether)", 40552231, 25, 10, false, 4, 1.16f, Float.MAX_VALUE, -1),
     BURIED_TREASURE("Buried Treasure", 16842397, 4, 2, true, 1, 1.11f, Float.MAX_VALUE, -1),
     END_CITY("End City", 10387313, 20, 11, true, 1, 1.11f, Float.MAX_VALUE, -1),
+    // Java LCG structures: same positions on Java and Bedrock (mcbe-seedcracker high32.py).
+    TRAIL_RUINS("Trail Ruins", 83469867, 34, 8, false, 4, 1.21f, Float.MAX_VALUE, -1, RngType.JAVA_LCG),
+    TRIAL_CHAMBER("Trial Chamber", 94251327, 34, 12, false, 4, 1.21f, Float.MAX_VALUE, -1, RngType.JAVA_LCG),
+    ABANDONED_CAMP("Abandoned Camp", 91231127, 37, 8, false, 4, 26.0f, Float.MAX_VALUE, -1, RngType.JAVA_LCG),
     // Special structures (decoration RNG); spType is the sp_type from crack_low32.c
     DESERT_WELL("Desert Well", -1160484816, 0, 0, false, 1, 1.13f, Float.MAX_VALUE, 0);
+
+    public enum RngType {
+        MT19937,
+        JAVA_LCG
+    }
 
     public final String displayName;
     public final int salt;
@@ -43,9 +54,15 @@ public enum BedrockStructure {
     public final float maxVersion;
     /** -1 for regular structures, otherwise the sp_type from mcbe-seedcracker. */
     public final int spType;
+    public final RngType rngType;
 
     BedrockStructure(String displayName, int salt, int spacing, int separation, boolean triangular,
                      int grid, float minVersion, float maxVersion, int spType) {
+        this(displayName, salt, spacing, separation, triangular, grid, minVersion, maxVersion, spType, RngType.MT19937);
+    }
+
+    BedrockStructure(String displayName, int salt, int spacing, int separation, boolean triangular,
+                     int grid, float minVersion, float maxVersion, int spType, RngType rngType) {
         this.displayName = displayName;
         this.salt = salt;
         this.spacing = spacing;
@@ -55,10 +72,15 @@ public enum BedrockStructure {
         this.minVersion = minVersion;
         this.maxVersion = maxVersion;
         this.spType = spType;
+        this.rngType = rngType;
     }
 
     public boolean isSpecial() {
         return spType >= 0;
+    }
+
+    public boolean isJavaLcg() {
+        return rngType == RngType.JAVA_LCG;
     }
 
     public int offsetRange() {
@@ -85,6 +107,7 @@ public enum BedrockStructure {
             case PILLAGER_OUTPOST -> PILLAGER_OUTPOST;
             case IGLOO -> IGLOO;
             case DESERT_WELL -> DESERT_WELL;
+            case TRIAL_CHAMBERS -> TRIAL_CHAMBER;
             default -> null;
         };
         return (s != null && s.isAvailable(version)) ? s : null;
@@ -92,7 +115,7 @@ public enum BedrockStructure {
 
     public static BedrockStructure byName(String name) {
         if (name == null) return null;
-        String n = name.trim().toLowerCase(Locale.ROOT);
+        String n = name.trim().toLowerCase(Locale.ROOT).replace('-', '_').replace(' ', '_');
         for (BedrockStructure s : values()) {
             if (s.name().toLowerCase(Locale.ROOT).equals(n) || s.displayName.toLowerCase(Locale.ROOT).equals(n)) return s;
         }

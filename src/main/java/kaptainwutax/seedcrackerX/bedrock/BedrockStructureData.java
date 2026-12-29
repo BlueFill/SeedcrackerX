@@ -42,21 +42,16 @@ public class BedrockStructureData {
         return new BedrockStructureData(BedrockStructure.DESERT_WELL, chunkX, chunkZ, blockX, blockZ, offsetZ, offsetX);
     }
 
+    /** Used for MT19937-based structures: seed is the lower 32 bits of the world seed. */
     public boolean matchesSeed(int seed) {
         if (structure == null) return false;
+        if (structure.isJavaLcg()) return false;
         if (structure.isSpecial()) {
             return BedrockMT.checkSpecial(structure.spType, seed, chunkX, chunkZ, dx, dz);
         }
-        // 4-chunk grid: player-reported coordinate may correspond to one of 4 origin chunks
-        int[][] origins;
-        if (structure.grid == 4) {
-            origins = new int[][]{{0, 0}, {0, 1}, {1, 0}, {1, 1}};
-        } else {
-            origins = new int[][]{{0, 0}};
-        }
-        for (int[] o : origins) {
-            int originCx = chunkX + o[0];
-            int originCz = chunkZ + o[1];
+        for (int[] origin : origins()) {
+            int originCx = chunkX + origin[0];
+            int originCz = chunkZ + origin[1];
             int rx = Math.floorDiv(originCx, structure.spacing);
             int rz = Math.floorDiv(originCz, structure.spacing);
             int rBase = (int) ((long) rx * CONST_A + (long) rz * CONST_B + (long) structure.salt);
@@ -68,6 +63,35 @@ public class BedrockStructureData {
             }
         }
         return false;
+    }
+
+    /** Used for Java-LCG structures (Trial Chambers, Trail Ruins, Abandoned Camp). */
+    public boolean matchesCandidate48(long candidate48) {
+        if (structure == null || !structure.isJavaLcg()) return false;
+        for (int[] origin : origins()) {
+            int originCx = chunkX + origin[0];
+            int originCz = chunkZ + origin[1];
+            int rx = Math.floorDiv(originCx, structure.spacing);
+            int rz = Math.floorDiv(originCz, structure.spacing);
+            int ox = Math.floorMod(originCx, structure.spacing);
+            int oz = Math.floorMod(originCz, structure.spacing);
+            if (BedrockMT.checkJavaLcg(candidate48, ox, oz, rx, rz, structure.salt, structure.offsetRange())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Matches either a 32-bit (MT19937) or 64-bit (Java LCG) Bedrock seed candidate. */
+    public boolean matchesSeed(long seed) {
+        if (structure == null) return false;
+        if (structure.isJavaLcg()) return matchesCandidate48(seed & 0xFFFFFFFFFFFFL);
+        return matchesSeed((int) seed);
+    }
+
+    private int[][] origins() {
+        if (structure.grid == 4) return new int[][]{{0, 0}, {0, 1}, {1, 0}, {1, 1}};
+        return new int[][]{{0, 0}};
     }
 
     @Override

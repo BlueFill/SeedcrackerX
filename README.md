@@ -21,7 +21,7 @@ Forked from `https://github.com/19MisterX98/SeedcrackerX`
 
 | Minecraft Version | SeedCrackerX version                                                                                       | Dependencies                                                                                                                                                                                   |
 |-------------------|------------------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| 26.4.1            | 2.17.0 (Bedrock seed cracking + scanned-structure listing + chat progress logs)                            | [Fabric mod loader 0.14.0+](https://fabricmc.net/use/); for Bedrock servers: ViaFabricPlus + viafabricplus-bedrock                                                                               |
+| 26.4.1            | 2.17.0 (Bedrock seed cracking incl. Trial Chambers + scanned-structure listing + chat progress logs + export/import) | [Fabric mod loader 0.14.0+](https://fabricmc.net/use/); for Bedrock servers: ViaFabricPlus + viafabricplus-bedrock                                                                               |
 | 26.3              | [2.16.2](https://github.com/19MisterX98/SeedcrackerX/releases/download/prerelease/seedcrackerX-2.16.2.jar) | [Fabric mod loader 0.14.0+](https://fabricmc.net/use/)                                                                                                                                         |
 | 26.2              | [2.16.1](https://github.com/19MisterX98/SeedcrackerX/releases/download/2.16.1/seedcrackerX-2.16.1.jar)     | [Fabric mod loader 0.14.0+](https://fabricmc.net/use/)                                                                                                                                         |
 | 26.1-26.1.2       | [2.16.0](https://github.com/19MisterX98/SeedcrackerX/releases/download/2.16.0/seedcrackerX-2.16.0.jar)     | [Fabric mod loader 0.14.0+](https://fabricmc.net/use/)                                                                                                                                         |
@@ -175,7 +175,14 @@ If version of your mod is older than 2.13.1, use prefix
   - `/seedcracker bedrock version <V1_11|V1_14|V1_16|V1_17|V1_18|V1_19|V1_20|V1_21|V26_0>` – selects the Bedrock generation version
   - `/seedcracker bedrock status` – shows mode, selected version, detected server version and sample count
   - `/seedcracker bedrock list` – lists recorded Bedrock structures and their locations
-  - `/seedcracker bedrock crack` / `stop` – starts or stops the low-32 seed calculation manually (it also auto-starts once 4 samples are collected)
+  - `/seedcracker bedrock crack [low32]` / `stop` – starts or stops the low-32 seed calculation manually (it also auto-starts once 4 MT19937 samples are collected). A known low-32 seed can be passed as decimal or hex (`0x...`) to derive bits 32-47 from Trial Chambers directly.
+  - Trial Chambers are detected as `trial_chambers` (not `null`) and used as Java-LCG Bedrock samples: after the low-32 seed is found, they determine bits 32-47 of the 64-bit Bedrock seed (the upper 16 bits still need biome verification).
+
+  ### Export / Import Command
+  Collected Java structures and Bedrock samples can be saved to and loaded from a versioned JSON file with the `.scx` extension. `~/` is expanded to your home directory; if no extension is given, `.scx` is appended automatically.
+
+  - `/seedcracker export ~/realm` – exports collected data to `~/realm.scx`
+  - `/seedcracker import ~/realm` – merges data from `~/realm.scx` into the current session
 
 
   ### Debug Command

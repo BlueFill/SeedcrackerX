@@ -22,6 +22,7 @@ import kaptainwutax.seedcrackerX.cracker.decorator.Dungeon;
 import kaptainwutax.seedcrackerX.cracker.decorator.EmeraldOre;
 import kaptainwutax.seedcrackerX.cracker.decorator.WarpedFungus;
 import kaptainwutax.seedcrackerX.finder.BlockUpdateQueue;
+import kaptainwutax.seedcrackerX.util.FeatureNames;
 import kaptainwutax.seedcrackerX.bedrock.BedrockCracker;
 import kaptainwutax.seedcrackerX.bedrock.BedrockStructureData;
 import net.minecraft.client.Minecraft;
@@ -83,7 +84,7 @@ public class DataStorage {
         if (feature instanceof EndGateway) return Math.log(700 * 16 * 16 * 7) / Math.log(2);
         if (feature instanceof WarpedFungus) return 0;
 
-        throw new UnsupportedOperationException("go do implement bits count for " + feature.getName() + " you fool");
+        throw new UnsupportedOperationException("go do implement bits count for " + FeatureNames.get(feature) + " you fool");
     }
 
     public void tick() {
@@ -127,6 +128,10 @@ public class DataStorage {
     }
 
     public synchronized boolean addBaseData(Feature.Data<?> data, DataAddedEvent event) {
+        return addBaseData(data, event, true);
+    }
+
+    public synchronized boolean addBaseData(Feature.Data<?> data, DataAddedEvent event, boolean log) {
         Entry<Feature.Data<?>> e = new Entry<>(data, event);
 
         if (this.baseSeedData.contains(e)) {
@@ -136,16 +141,18 @@ public class DataStorage {
         this.baseSeedData.scheduleAdd(e);
         this.schedule(event::onDataAdded);
 
-        // Chat log: found structure + progress
-        String name = data.feature.getName();
-        int bx = data.chunkX * 16 + 8;
-        int bz = data.chunkZ * 16 + 8;
-        kaptainwutax.seedcrackerX.util.Log.warn("data.foundStructure",
-                name, data.chunkX, data.chunkZ, bx, bz);
-        logMissing();
+        if (log) {
+            // Chat log: found structure + progress
+            String name = FeatureNames.get(data.feature);
+            int bx = data.chunkX * 16 + 8;
+            int bz = data.chunkZ * 16 + 8;
+            kaptainwutax.seedcrackerX.util.Log.warn("data.foundStructure",
+                    name, data.chunkX, data.chunkZ, bx, bz);
+            logMissing();
+        }
 
         // Bedrock mode: collect matching structure data
-        captureBedrockCandidate(data);
+        captureBedrockCandidate(data, log);
         return true;
     }
 
@@ -234,7 +241,7 @@ public class DataStorage {
         }
     }
 
-    private void captureBedrockCandidate(Feature.Data<?> data) {
+    private void captureBedrockCandidate(Feature.Data<?> data, boolean log) {
         kaptainwutax.seedcrackerX.config.Config cfg = kaptainwutax.seedcrackerX.config.Config.get();
         if (cfg == null || !cfg.bedrockMode) return;
         kaptainwutax.seedcrackerX.bedrock.BedrockVersion version = cfg.getBedrockVersion();
@@ -245,7 +252,7 @@ public class DataStorage {
                     well.chunkX, well.chunkZ, well.offsetX, well.offsetZ);
         } else {
             // Map the Java feature name to a Bedrock structure, respecting the chosen version.
-            String name = data.feature.getName().toLowerCase(java.util.Locale.ROOT);
+            String name = FeatureNames.get(data.feature).toLowerCase(java.util.Locale.ROOT);
             kaptainwutax.seedcrackerX.finder.Finder.Type type = null;
             for (kaptainwutax.seedcrackerX.finder.Finder.Type t : kaptainwutax.seedcrackerX.finder.Finder.Type.values()) {
                 String n = t.name().toLowerCase(java.util.Locale.ROOT);
@@ -263,12 +270,16 @@ public class DataStorage {
             }
         }
 
-        if (bd != null && bd.structure.isAvailable(version) && addBedrockStructureData(bd)) {
+        if (bd != null && bd.structure.isAvailable(version) && addBedrockStructureData(bd) && log) {
             kaptainwutax.seedcrackerX.util.Log.warn("bedrock.foundStructure", bd.structure.displayName,
                     bd.chunkX, bd.chunkZ, bd.blockX, bd.blockZ);
             int count = bedrockStructureData.size();
             kaptainwutax.seedcrackerX.util.Log.warn("bedrock.progressCount", count);
-            if (count >= 4 && !bedrockCracker.isRunning()) {
+            boolean hasMtSample = false;
+            for (BedrockStructureData existing : bedrockStructureData) {
+                if (!existing.structure.isJavaLcg()) { hasMtSample = true; break; }
+            }
+            if (count >= 4 && hasMtSample && !bedrockCracker.isRunning()) {
                 kaptainwutax.seedcrackerX.util.Log.warn("bedrock.autoStart", count, version.label);
                 bedrockCracker.start(getBedrockStructureData(), version);
             }

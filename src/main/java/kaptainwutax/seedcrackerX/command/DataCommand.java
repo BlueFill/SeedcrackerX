@@ -7,6 +7,7 @@ import kaptainwutax.seedcrackerX.SeedCracker;
 import kaptainwutax.seedcrackerX.config.StructureSave;
 import kaptainwutax.seedcrackerX.cracker.DataAddedEvent;
 import kaptainwutax.seedcrackerX.cracker.storage.DataStorage;
+import kaptainwutax.seedcrackerX.util.FeatureNames;
 import kaptainwutax.seedcrackerX.util.Log;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.minecraft.ChatFormatting;
@@ -72,7 +73,7 @@ public class DataCommand extends ClientCommand {
             sendFeedback(Language.getInstance().getOrDefault("data.list.title").formatted(entries.size()), ChatFormatting.GOLD);
             for (var e : entries) {
                 var d = e.data;
-                String name = d.feature.getName();
+                String name = FeatureNames.get(d.feature);
                 int bx = d.chunkX * 16 + 8;
                 int bz = d.chunkZ * 16 + 8;
                 sendFeedback("- " + name + " | chunk(" + d.chunkX + ", " + d.chunkZ + ") ~ blocks(" + bx + ", " + bz + ")", ChatFormatting.GRAY);

@@ -9,6 +9,12 @@ public final class BedrockMT {
     private static final int MT_UPPER_MASK = 0x80000000;
     private static final int MT_LOWER_MASK = 0x7FFFFFFF;
 
+    private static final long JLCG_K = 0x5DEECE66DL;
+    private static final long JLCG_B = 0xBL;
+    private static final long JLCG_MASK48 = (1L << 48) - 1;
+    private static final long REGION_A = 341873128712L;
+    private static final long REGION_B = 132897987541L;
+
     private static final int SP_WELL = 0;
     private static final int SP_GEODE = 1;
     private static final int SP_MINESHAFT = 2;
@@ -94,6 +100,44 @@ public final class BedrockMT {
     public static boolean check(int rSeed, int targetOx, int targetOz, int offsetRange, boolean triangular) {
         return triangular ? checkTriangular(rSeed, targetOx, targetOz, offsetRange)
                 : checkLinear(rSeed, targetOx, targetOz, offsetRange);
+    }
+
+    /**
+     * Java LCG structure placement used by Bedrock Trial Ruins, Trial Chambers and
+     * Abandoned Camp (see {@code repos/mcbe-seedcracker/core/high32.py} and
+     * {@code com.seedfinding.mccore.rand.ChunkRand#setRegionSeed}).
+     * Only the lower 48 bits of the 64-bit world seed affect the structure position.
+     */
+    public static boolean checkJavaLcg(long candidate48, int targetOx, int targetOz,
+                                       int regionX, int regionZ, int salt, int offsetRange) {
+        if (offsetRange <= 0) return false;
+        long regionSeed = (candidate48 + ((long) regionX * REGION_A + (long) regionZ * REGION_B + salt)) & JLCG_MASK48;
+        JavaLcg rand = new JavaLcg(regionSeed);
+        return rand.nextInt(offsetRange) == targetOx && rand.nextInt(offsetRange) == targetOz;
+    }
+
+    /** Mirrors com.seedfinding.mcseed.rand.JRand for the Java 48-bit LCG. */
+    private static final class JavaLcg {
+        private long state;
+
+        JavaLcg(long seed) {
+            this.state = (seed ^ JLCG_K) & JLCG_MASK48;
+        }
+
+        private long next() {
+            state = (state * JLCG_K + JLCG_B) & JLCG_MASK48;
+            return state;
+        }
+
+        int nextInt(int bound) {
+            int bits = (int) (next() >>> 17);
+            if ((bound & -bound) == bound) return (int) (((long) bound * bits) >> 31);
+            while (true) {
+                int value = bits % bound;
+                if (bits - value + (bound - 1) >= 0) return value;
+                bits = (int) (next() >>> 17);
+            }
+        }
     }
 
     /** First two MT(w) outputs >> 1, shared by decoration/carver RNG checks. */

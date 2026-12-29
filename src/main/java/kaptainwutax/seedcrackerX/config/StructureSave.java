@@ -38,7 +38,7 @@ public class StructureSave {
             try (FileWriter writer = new FileWriter(saveFile.toFile())) {
                 for (DataStorage.Entry<Feature.Data<?>> dataEntry : baseData) {
                     if (dataEntry.data.feature instanceof Structure structure) {
-                        String data = Structure.getName(structure.getClass()) +
+                        String data = kaptainwutax.seedcrackerX.util.FeatureNames.get(structure) +
                             ";" + dataEntry.data.chunkX +
                             ";" + dataEntry.data.chunkZ +
                             "\n";
