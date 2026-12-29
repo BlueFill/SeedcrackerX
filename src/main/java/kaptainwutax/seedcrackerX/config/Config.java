@@ -44,6 +44,9 @@ public class Config {
     private MCVersion version = MCVersion.latest();
     public boolean databaseSubmits = false;
     public boolean anonymusSubmits = false;
+    public boolean bedrockMode = false;
+    public String bedrockVersion = kaptainwutax.seedcrackerX.bedrock.BedrockVersion.latest().name();
+    public String detectedBedrockVersion = "";
 
     public static void save() {
         Gson gson = new GsonBuilder().setPrettyPrinting().create();
@@ -82,6 +85,20 @@ public class Config {
         if (this.version == version) return;
         this.version = version;
         Features.init(version);
+    }
+
+    public kaptainwutax.seedcrackerX.bedrock.BedrockVersion getBedrockVersion() {
+        return kaptainwutax.seedcrackerX.bedrock.BedrockVersion.fromString(bedrockVersion);
+    }
+
+    public void setBedrockVersion(kaptainwutax.seedcrackerX.bedrock.BedrockVersion v) {
+        if (v == null) return;
+        this.bedrockVersion = v.name();
+    }
+
+    public kaptainwutax.seedcrackerX.bedrock.BedrockVersion getDetectedBedrockVersion() {
+        if (detectedBedrockVersion == null || detectedBedrockVersion.isEmpty()) return null;
+        return kaptainwutax.seedcrackerX.bedrock.BedrockVersion.fromString(detectedBedrockVersion);
     }
 
     public enum RenderType {

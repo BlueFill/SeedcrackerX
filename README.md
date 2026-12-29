@@ -21,6 +21,7 @@ Forked from `https://github.com/19MisterX98/SeedcrackerX`
 
 | Minecraft Version | SeedCrackerX version                                                                                       | Dependencies                                                                                                                                                                                   |
 |-------------------|------------------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| 26.4.1            | 2.17.0 (Bedrock seed cracking + scanned-structure listing + chat progress logs)                            | [Fabric mod loader 0.14.0+](https://fabricmc.net/use/); for Bedrock servers: ViaFabricPlus + viafabricplus-bedrock                                                                               |
 | 26.3              | [2.16.2](https://github.com/19MisterX98/SeedcrackerX/releases/download/prerelease/seedcrackerX-2.16.2.jar) | [Fabric mod loader 0.14.0+](https://fabricmc.net/use/)                                                                                                                                         |
 | 26.2              | [2.16.1](https://github.com/19MisterX98/SeedcrackerX/releases/download/2.16.1/seedcrackerX-2.16.1.jar)     | [Fabric mod loader 0.14.0+](https://fabricmc.net/use/)                                                                                                                                         |
 | 26.1-26.1.2       | [2.16.0](https://github.com/19MisterX98/SeedcrackerX/releases/download/2.16.0/seedcrackerX-2.16.0.jar)     | [Fabric mod loader 0.14.0+](https://fabricmc.net/use/)                                                                                                                                         |
@@ -162,8 +163,21 @@ If version of your mod is older than 2.13.1, use prefix
   
   When you leave a world, the mod will save currently collected structure information in a file of the .minecraft/config directory.
   After rejoining, you can restore it with this command.
-  
-  
+
+  - `/seedcracker data list`
+
+  Lists every scanned structure together with its chunk and approximate block coordinates (also available in the config GUI under Info).
+
+  ### Bedrock Command
+  Requires [ViaFabricPlus](https://modrinth.com/mod/viafabricplus) + [viafabricplus-bedrock](https://modrinth.com/mod/viafabricplus-bedrock) to connect to Bedrock servers. The server's Bedrock version is detected automatically and shown in the config GUI and with `/seedcracker bedrock status`.
+
+  - `/seedcracker bedrock enable` / `disable` – toggles Bedrock cracking mode
+  - `/seedcracker bedrock version <V1_11|V1_14|V1_16|V1_17|V1_18|V1_19|V1_20|V1_21|V26_0>` – selects the Bedrock generation version
+  - `/seedcracker bedrock status` – shows mode, selected version, detected server version and sample count
+  - `/seedcracker bedrock list` – lists recorded Bedrock structures and their locations
+  - `/seedcracker bedrock crack` / `stop` – starts or stops the low-32 seed calculation manually (it also auto-starts once 4 samples are collected)
+
+
   ### Debug Command
   - `/seedcracker cracker debug`
 

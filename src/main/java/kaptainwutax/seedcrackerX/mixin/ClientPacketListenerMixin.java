@@ -42,8 +42,9 @@ public abstract class ClientPacketListenerMixin {
 
     @Inject(method = "handleLogin", at = @At(value = "TAIL"))
     public void onGameJoin(ClientboundLoginPacket packet, CallbackInfo ci) {
-        newDimension(new HashedSeedData(packet.commonPlayerSpawnInfo().seed()), false);
-        tryDatabase();
+        newDimension(null, false);
+        detectBedrockVersion();
+        Log.warn("info.noHashedSeedProtocol");
         var preloaded = StructureSave.loadStructures();
         if (!preloaded.isEmpty()) {
             Log.warn("foundRestorableStructures", preloaded.size());
@@ -52,7 +53,7 @@ public abstract class ClientPacketListenerMixin {
 
     @Inject(method = "handleRespawn", at = @At(value = "TAIL"))
     public void onPlayerRespawn(ClientboundRespawnPacket packet, CallbackInfo ci) {
-        newDimension(new HashedSeedData(packet.commonPlayerSpawnInfo().seed()), true);
+        newDimension(null, true);
         tryDatabase();
     }
 
@@ -61,7 +62,7 @@ public abstract class ClientPacketListenerMixin {
         DimensionType dimension = Minecraft.getInstance().level.dimensionType();
         ReloadFinders.reloadHeight(dimension.minY(), dimension.minY() + dimension.logicalHeight());
 
-        if (SeedCracker.get().getDataStorage().addHashedSeedData(hashedSeedData, DataAddedEvent.POKE_BIOMES) && Config.get().active && dimensionChange) {
+        if (hashedSeedData != null && SeedCracker.get().getDataStorage().addHashedSeedData(hashedSeedData, DataAddedEvent.POKE_BIOMES) && Config.get().active && dimensionChange) {
             Log.error(Log.translate("fetchedHashedSeed"));
             if (Config.get().debug) {
                 Log.error("Hashed seed [" + hashedSeedData.getHashedSeed() + "]");
@@ -71,10 +72,27 @@ public abstract class ClientPacketListenerMixin {
 
     @Unique
     private void tryDatabase() {
-        Long seed = Database.getSeed(this.getConnection().getRemoteAddress().toString(), SeedCracker.get().getDataStorage().hashedSeedData.getHashedSeed());
+        HashedSeedData hashedSeed = SeedCracker.get().getDataStorage().hashedSeedData;
+        if (hashedSeed == null) {
+            return;
+        }
+        Long seed = Database.getSeed(this.getConnection().getRemoteAddress().toString(), hashedSeed.getHashedSeed());
         if (seed == null) {
             return;
         }
         Log.printSeed("tmachine.foundWorldSeedFromDatabase", seed);
+    }
+
+    @Unique
+    private void detectBedrockVersion() {
+        String detected = kaptainwutax.seedcrackerX.bedrock.BedrockConnection.detectServerVersionName();
+        kaptainwutax.seedcrackerX.bedrock.BedrockVersion v = kaptainwutax.seedcrackerX.bedrock.BedrockVersion.fromProtocolName(detected);
+        if (v != null) {
+            Config.get().detectedBedrockVersion = v.name();
+            Config.get().setBedrockVersion(v);
+            Log.warn("bedrock.detectedVersion", v.label, detected);
+        } else if (kaptainwutax.seedcrackerX.bedrock.BedrockConnection.isBedrockConnection()) {
+            Log.warn("bedrock.detectedUnknown", detected == null ? "unknown" : detected);
+        }
     }
 }

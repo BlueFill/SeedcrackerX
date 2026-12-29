@@ -54,6 +54,10 @@ public class TimeMachine {
 
     public void poke(Phase phase) {
         if (this.worldSeeds.size() == 1) return;
+        if (kaptainwutax.seedcrackerX.config.Config.get().bedrockMode) {
+            // Bedrock mode uses BedrockCracker; avoid Java-only cracking noise.
+            return;
+        }
         this.isRunning = true;
 
         while (phase != null && !this.shouldTerminate) {
@@ -98,6 +102,7 @@ public class TimeMachine {
 
         Log.debug("====================================");
         Log.warn("tmachine.lookingForPillarSeed");
+        Log.warn("tmachine.progressStart", "pillar seeds");
 
         for (int pillarSeed = 0; pillarSeed < 1 << 16 && !this.shouldTerminate; pillarSeed++) {
             if (this.dataStorage.pillarData.test(pillarSeed)) {
@@ -134,11 +139,16 @@ public class TimeMachine {
             }
         }
         Log.warn("tmachine.startLifting", dataList.size());
+        Log.warn("tmachine.progressStart", "lifting bits");
 
         // You could first lift on 1L<<18 with %2 since that would be a smaller range
         // Then lift on 1<<19 with those 1<<18 fixed with % 4 and for nextInt(24)
         // You can even do %8 on 1<<20 (however we included shipwreck so only nextInt(20) so 1<<19 is the max here
+        AtomicInteger liftProgress = new AtomicInteger();
         Stream<Long> lowerBitsStream = LongStream.range(0, 1L << 19).boxed().filter(lowerBits -> {
+            if (liftProgress.incrementAndGet() % (1 << 16) == 0) {
+                Log.warn("tmachine.progressPercent", String.format("%.1f", (liftProgress.get() * 100.0) / (1L << 19)));
+            }
             ChunkRand rand = new ChunkRand();
             for (UniformStructure.Data<?> data : dataList) {
                 rand.setRegionSeed(lowerBits, data.regionX, data.regionZ, data.feature.getSalt(), Config.get().getVersion());
@@ -195,6 +205,7 @@ public class TimeMachine {
         for (int pillarSeed : this.pillarSeeds) {
             Log.debug("====================================");
             Log.warn("tmachine.lookingForStructureSeeds", pillarSeed);
+            Log.warn("tmachine.progressStart", "structure seeds");
 
             AtomicInteger completion = new AtomicInteger();
             ProgressListener progressListener = new ProgressListener();
@@ -341,6 +352,7 @@ public class TimeMachine {
 
         Log.warn("tmachine.biomeWorldSeedSearch", this.dataStorage.biomeSeedData.size());
         Log.warn("tmachine.fuzzyBiomeSearch");
+        Log.warn("tmachine.progressStart", "world seeds from biomes");
         MCVersion version = Config.get().getVersion();
         for (long structureSeed : this.structureSeeds) {
             for (long worldSeed : StructureSeed.toRandomWorldSeeds(structureSeed)) {

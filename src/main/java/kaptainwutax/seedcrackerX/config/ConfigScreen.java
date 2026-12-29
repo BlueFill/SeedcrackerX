@@ -71,6 +71,21 @@ public class ConfigScreen {
                 .setSaveConsumer(config::setVersion)
                 .build());
 
+        settings.addEntry(eb.startTextDescription(Component.translatable("settings.bedrock").withStyle(ChatFormatting.GOLD)).build());
+        settings.addEntry(eb.startBooleanToggle(Component.translatable("settings.bedrockMode"), config.bedrockMode)
+                .setTooltip(Component.translatable("settings.bedrockMode.tooltip"))
+                .setSaveConsumer(val -> config.bedrockMode = val).build());
+        settings.addEntry(eb.startDropdownMenu(Component.translatable("settings.bedrockVersion"),
+                DropdownMenuBuilder.TopCellElementBuilder.of(config.getBedrockVersion(), kaptainwutax.seedcrackerX.bedrock.BedrockVersion::fromString))
+                .setSelections(kaptainwutax.seedcrackerX.bedrock.BedrockVersion.supported())
+                .setSuggestionMode(false)
+                .setDefaultValue(config.getBedrockVersion())
+                .setSaveConsumer(config::setBedrockVersion)
+                .build());
+        kaptainwutax.seedcrackerX.bedrock.BedrockVersion detected = config.getDetectedBedrockVersion();
+        String detectedStr = detected != null ? detected.label : Component.translatable("settings.bedrockDetected.none").getString();
+        settings.addEntry(eb.startTextDescription(Component.translatable("settings.bedrockDetected", detectedStr)).build());
+
         settings.addEntry(eb.startTextDescription(Component.literal("==============")).build());
 
         settings.addEntry(eb.startTextDescription(Component.translatable("settings.visuals")).build());
@@ -117,6 +132,32 @@ public class ConfigScreen {
             info.addEntry(struc.setExpanded(true).build());
         } else {
             info.addEntry(eb.startTextDescription(Component.translatable("info.noStructureSeeds")).build());
+        }
+
+        // Scanned structures
+        var scanned = new java.util.ArrayList<>(SeedCracker.get().getDataStorage().baseSeedData.getBaseSet());
+        if (scanned.isEmpty()) {
+            info.addEntry(eb.startTextDescription(Component.translatable("data.list.empty")).build());
+        } else {
+            SubCategoryBuilder scannedCat = eb.startSubCategory(Component.translatable("data.list.title").append(Component.literal(" (" + scanned.size() + ")")));
+            for (var e : scanned) {
+                var d = e.data;
+                String name = d.feature.getName();
+                int bx = d.chunkX * 16 + 8;
+                int bz = d.chunkZ * 16 + 8;
+                scannedCat.add(eb.startTextDescription(Component.literal(name + " @ chunk(" + d.chunkX + ", " + d.chunkZ + ") ~ blocks(" + bx + ", " + bz + ")")).build());
+            }
+            info.addEntry(scannedCat.setExpanded(false).build());
+        }
+
+        // Bedrock scanned structures
+        var bedrock = SeedCracker.get().getDataStorage().getBedrockStructureData();
+        if (!bedrock.isEmpty()) {
+            SubCategoryBuilder bedrockCat = eb.startSubCategory(Component.translatable("data.list.bedrockTitle").append(Component.literal(" (" + bedrock.size() + ")")));
+            for (var b : bedrock) {
+                bedrockCat.add(eb.startTextDescription(Component.literal(b.structure.displayName + " @ chunk(" + b.chunkX + ", " + b.chunkZ + ") ~ blocks(" + b.blockX + ", " + b.blockZ + ")")).build());
+            }
+            info.addEntry(bedrockCat.setExpanded(false).build());
         }
 
         if (config.debug) {

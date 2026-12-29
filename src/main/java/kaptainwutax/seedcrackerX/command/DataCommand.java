@@ -34,6 +34,10 @@ public class DataCommand extends ClientCommand {
         builder.then(literal("restore")
                 .executes(this::restoreData)
         );
+
+        builder.then(literal("list")
+                .executes(this::listData)
+        );
     }
 
     public int clear(CommandContext<FabricClientCommandSource> context) {
@@ -49,6 +53,38 @@ public class DataCommand extends ClientCommand {
         String message2 = Language.getInstance().getOrDefault("data.collectedLiftingBits").formatted((int) s.getLiftingBits(), 40);
         sendFeedback(message, ChatFormatting.GREEN);
         sendFeedback(message2, ChatFormatting.GREEN);
+        // Bedrock summary
+        var bedrock = s.getBedrockStructureData();
+        if (!bedrock.isEmpty() || kaptainwutax.seedcrackerX.config.Config.get().bedrockMode) {
+            sendFeedback(Language.getInstance().getOrDefault("data.bedrockBits").formatted(bedrock.size()), ChatFormatting.AQUA);
+        }
+        return 0;
+    }
+
+    private int listData(CommandContext<FabricClientCommandSource> context) {
+        DataStorage s = SeedCracker.get().getDataStorage();
+        java.util.List<kaptainwutax.seedcrackerX.cracker.storage.DataStorage.Entry<com.seedfinding.mcfeature.Feature.Data<?>>> entries = new java.util.ArrayList<>(s.baseSeedData.getBaseSet());
+        if (entries.isEmpty() && s.getBedrockStructureData().isEmpty()) {
+            sendFeedback(Language.getInstance().getOrDefault("data.list.empty"), ChatFormatting.YELLOW);
+            return 0;
+        }
+        if (!entries.isEmpty()) {
+            sendFeedback(Language.getInstance().getOrDefault("data.list.title").formatted(entries.size()), ChatFormatting.GOLD);
+            for (var e : entries) {
+                var d = e.data;
+                String name = d.feature.getName();
+                int bx = d.chunkX * 16 + 8;
+                int bz = d.chunkZ * 16 + 8;
+                sendFeedback("- " + name + " | chunk(" + d.chunkX + ", " + d.chunkZ + ") ~ blocks(" + bx + ", " + bz + ")", ChatFormatting.GRAY);
+            }
+        }
+        var bedrock = s.getBedrockStructureData();
+        if (!bedrock.isEmpty()) {
+            sendFeedback(Language.getInstance().getOrDefault("data.list.bedrockTitle").formatted(bedrock.size()), ChatFormatting.GOLD);
+            for (var b : bedrock) {
+                sendFeedback("- " + b.structure.displayName + " | chunk(" + b.chunkX + ", " + b.chunkZ + ") ~ blocks(" + b.blockX + ", " + b.blockZ + ")", ChatFormatting.GRAY);
+            }
+        }
         return 0;
     }
 

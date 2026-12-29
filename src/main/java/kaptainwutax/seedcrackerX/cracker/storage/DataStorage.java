@@ -22,8 +22,14 @@ import kaptainwutax.seedcrackerX.cracker.decorator.Dungeon;
 import kaptainwutax.seedcrackerX.cracker.decorator.EmeraldOre;
 import kaptainwutax.seedcrackerX.cracker.decorator.WarpedFungus;
 import kaptainwutax.seedcrackerX.finder.BlockUpdateQueue;
+import kaptainwutax.seedcrackerX.bedrock.BedrockCracker;
+import kaptainwutax.seedcrackerX.bedrock.BedrockStructureData;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 
 import java.util.Comparator;
 import java.util.Set;
@@ -56,6 +62,10 @@ public class DataStorage {
     protected Set<Consumer<DataStorage>> scheduledData = ConcurrentHashMap.newKeySet();
     protected PillarData pillarData = null;
     protected ScheduledSet<Entry<BiomeData>> biomeSeedData = new ScheduledSet<>(null);
+
+    // Bedrock (MCBE) mode
+    public final List<BedrockStructureData> bedrockStructureData = Collections.synchronizedList(new ArrayList<>());
+    public final BedrockCracker bedrockCracker = new BedrockCracker();
 
     public static double getBits(Feature<?, ?> feature, boolean decorators18) {
         if (feature instanceof UniformStructure<?> s) {
@@ -125,6 +135,17 @@ public class DataStorage {
 
         this.baseSeedData.scheduleAdd(e);
         this.schedule(event::onDataAdded);
+
+        // Chat log: found structure + progress
+        String name = data.feature.getName();
+        int bx = data.chunkX * 16 + 8;
+        int bz = data.chunkZ * 16 + 8;
+        kaptainwutax.seedcrackerX.util.Log.warn("data.foundStructure",
+                name, data.chunkX, data.chunkZ, bx, bz);
+        logMissing();
+
+        // Bedrock mode: collect matching structure data
+        captureBedrockCandidate(data);
         return true;
     }
 
@@ -201,6 +222,59 @@ public class DataStorage {
         return this.biomeSeedData.size() < 7;
     }
 
+    private void logMissing() {
+        double bits = getBaseBits();
+        double wanted = getWantedBits();
+        if (bits < wanted) {
+            kaptainwutax.seedcrackerX.util.Log.warn("data.progressBits", (int) bits, (int) wanted, (int) Math.max(0, wanted - bits));
+        }
+        double lift = getLiftingBits();
+        if (lift < 40.0D) {
+            kaptainwutax.seedcrackerX.util.Log.warn("data.progressLiftBits", (int) lift, 40, (int) Math.max(0, 40 - lift));
+        }
+    }
+
+    private void captureBedrockCandidate(Feature.Data<?> data) {
+        kaptainwutax.seedcrackerX.config.Config cfg = kaptainwutax.seedcrackerX.config.Config.get();
+        if (cfg == null || !cfg.bedrockMode) return;
+        kaptainwutax.seedcrackerX.bedrock.BedrockVersion version = cfg.getBedrockVersion();
+        kaptainwutax.seedcrackerX.bedrock.BedrockStructureData bd = null;
+
+        if (data instanceof DesertWell.Data well) {
+            bd = kaptainwutax.seedcrackerX.bedrock.BedrockStructureData.desertWell(
+                    well.chunkX, well.chunkZ, well.offsetX, well.offsetZ);
+        } else {
+            // Map the Java feature name to a Bedrock structure, respecting the chosen version.
+            String name = data.feature.getName().toLowerCase(java.util.Locale.ROOT);
+            kaptainwutax.seedcrackerX.finder.Finder.Type type = null;
+            for (kaptainwutax.seedcrackerX.finder.Finder.Type t : kaptainwutax.seedcrackerX.finder.Finder.Type.values()) {
+                String n = t.name().toLowerCase(java.util.Locale.ROOT);
+                if (name.equals(n) || name.contains(n) || n.contains(name)) {
+                    type = t;
+                    break;
+                }
+            }
+            if (type == null && name.contains("desert_pyramid")) type = kaptainwutax.seedcrackerX.finder.Finder.Type.DESERT_TEMPLE;
+            if (type == null && name.contains("jungle_pyramid")) type = kaptainwutax.seedcrackerX.finder.Finder.Type.JUNGLE_TEMPLE;
+            if (type == null && name.contains("monument")) type = kaptainwutax.seedcrackerX.finder.Finder.Type.MONUMENT;
+            if (type != null) {
+                bd = kaptainwutax.seedcrackerX.bedrock.BedrockStructureData.from(
+                        type, version, data.chunkX, data.chunkZ, data.chunkX * 16 + 8, data.chunkZ * 16 + 8);
+            }
+        }
+
+        if (bd != null && bd.structure.isAvailable(version) && addBedrockStructureData(bd)) {
+            kaptainwutax.seedcrackerX.util.Log.warn("bedrock.foundStructure", bd.structure.displayName,
+                    bd.chunkX, bd.chunkZ, bd.blockX, bd.blockZ);
+            int count = bedrockStructureData.size();
+            kaptainwutax.seedcrackerX.util.Log.warn("bedrock.progressCount", count);
+            if (count >= 4 && !bedrockCracker.isRunning()) {
+                kaptainwutax.seedcrackerX.util.Log.warn("bedrock.autoStart", count, version.label);
+                bedrockCracker.start(getBedrockStructureData(), version);
+            }
+        }
+    }
+
     public void clear() {
         this.scheduledData = ConcurrentHashMap.newKeySet();
         this.pillarData = null;
@@ -210,6 +284,23 @@ public class DataStorage {
         this.timeMachine.shouldTerminate = true;
         this.timeMachine = new TimeMachine(this);
         this.blockUpdateQueue = new BlockUpdateQueue();
+        this.bedrockStructureData.clear();
+        this.bedrockCracker.stop();
+    }
+
+    public synchronized boolean addBedrockStructureData(BedrockStructureData data) {
+        if (data == null) return false;
+        synchronized (bedrockStructureData) {
+            if (bedrockStructureData.contains(data)) return false;
+            bedrockStructureData.add(data);
+        }
+        return true;
+    }
+
+    public List<BedrockStructureData> getBedrockStructureData() {
+        synchronized (bedrockStructureData) {
+            return new ArrayList<>(bedrockStructureData);
+        }
     }
 
     public static class Entry<T> {

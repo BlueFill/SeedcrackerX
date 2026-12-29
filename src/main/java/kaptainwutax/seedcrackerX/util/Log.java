@@ -28,6 +28,14 @@ public class Log {
         warn(translateKey, new Object[]{});
     }
 
+    public static void warnRaw(String message) {
+        sendMessage(Component.literal(message).withStyle(ChatFormatting.GREEN));
+    }
+
+    public static void errorRaw(String message) {
+        sendMessage(Component.literal(message).withStyle(ChatFormatting.RED));
+    }
+
     public static void error(String translateKey) {
         String message = translate(translateKey);
 

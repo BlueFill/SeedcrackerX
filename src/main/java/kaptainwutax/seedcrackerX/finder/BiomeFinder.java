@@ -41,7 +41,7 @@ public class BiomeFinder extends Finder {
                 BlockPos blockPos = this.chunkPos.getWorldPosition().offset(x, 0, z);
                 Biome biome;
                 if (Config.get().getVersion().isNewerOrEqualTo(MCVersion.v1_15)) {
-                    biome = this.world.getNoiseBiome(blockPos.getX() >> 2, 0, blockPos.getZ() >> 2).value();
+                    biome = this.world.getBiome(blockPos.getX(), 0, blockPos.getZ()).value();
                 } else {
                     biome = this.world.getBiome(blockPos).value();
 
