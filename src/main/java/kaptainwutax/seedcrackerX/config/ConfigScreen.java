@@ -134,6 +134,28 @@ public class ConfigScreen {
             info.addEntry(eb.startTextDescription(Component.translatable("info.noStructureSeeds")).build());
         }
 
+        var bedrockCracker = SeedCracker.get().getDataStorage().bedrockCracker;
+        var bedrockStatus = bedrockCracker.getStatus();
+        int storedBedrockSamples = SeedCracker.get().getDataStorage().getBedrockStructureData().size();
+        info.addEntry(eb.startTextDescription(Component.translatable("bedrock.ui.status",
+                Component.translatable("bedrock.hud.phase." + bedrockStatus.phase()).getString(),
+                bedrockStatus.structureCount(), storedBedrockSamples)).build());
+        info.addEntry(eb.startTextDescription(Component.translatable("bedrock.ui.start")
+                .withStyle(s -> s.withColor(ChatFormatting.GREEN).withUnderlined(true)
+                        .withClickEvent(new ClickEvent.RunCommand("/seedcracker bedrock crack"))
+                        .withHoverEvent(new HoverEvent.ShowText(Component.translatable("bedrock.ui.start.tooltip")))))
+                .build());
+        info.addEntry(eb.startTextDescription(Component.translatable("bedrock.ui.restart")
+                .withStyle(s -> s.withColor(ChatFormatting.YELLOW).withUnderlined(true)
+                        .withClickEvent(new ClickEvent.RunCommand("/seedcracker bedrock restart"))
+                        .withHoverEvent(new HoverEvent.ShowText(Component.translatable("bedrock.ui.restart.tooltip")))))
+                .build());
+        info.addEntry(eb.startTextDescription(Component.translatable("bedrock.ui.stop")
+                .withStyle(s -> s.withColor(ChatFormatting.RED).withUnderlined(true)
+                        .withClickEvent(new ClickEvent.RunCommand("/seedcracker bedrock stop"))
+                        .withHoverEvent(new HoverEvent.ShowText(Component.translatable("bedrock.ui.stop.tooltip")))))
+                .build());
+
         // Scanned structures
         var scanned = new java.util.ArrayList<>(SeedCracker.get().getDataStorage().baseSeedData.getBaseSet());
         if (scanned.isEmpty()) {

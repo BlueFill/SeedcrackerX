@@ -2,6 +2,7 @@ package kaptainwutax.seedcrackerX;
 
 import com.mojang.logging.LogUtils;
 import kaptainwutax.seedcrackerX.api.SeedCrackerAPI;
+import kaptainwutax.seedcrackerX.bedrock.BedrockHud;
 import kaptainwutax.seedcrackerX.config.Config;
 import kaptainwutax.seedcrackerX.cracker.storage.DataStorage;
 import kaptainwutax.seedcrackerX.finder.FinderQueue;
@@ -29,6 +30,7 @@ public class SeedCracker implements ModInitializer {
         INSTANCE = this;
         Config.load();
         Features.init(Config.get().getVersion());
+        BedrockHud.register();
         FabricLoader.getInstance().getEntrypointContainers("seedcrackerx", SeedCrackerAPI.class).forEach(entrypoint ->
                 entrypoints.add(entrypoint.getEntrypoint()));
 

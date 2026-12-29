@@ -46,6 +46,7 @@ public class BedrockCommand extends ClientCommand {
         builder.then(literal("crack")
                 .executes(this::crack)
                 .then(argument("low32", StringArgumentType.word()).executes(this::crackWithLow32)));
+        builder.then(literal("restart").executes(this::restart));
         builder.then(literal("stop").executes(this::stop));
         builder.then(literal("list").executes(ctx -> {
             var s = SeedCracker.get().getDataStorage();
@@ -143,6 +144,12 @@ public class BedrockCommand extends ClientCommand {
         sendFeedback(Log.translate("bedrock.status").formatted(cfg.bedrockMode, cfg.getBedrockVersion().label, detected), ChatFormatting.AQUA);
         var data = SeedCracker.get().getDataStorage().getBedrockStructureData();
         sendFeedback(Log.translate("data.bedrockBits").formatted(data.size()), ChatFormatting.GRAY);
+        var status = SeedCracker.get().getDataStorage().bedrockCracker.getStatus();
+        sendFeedback(Log.translate("bedrock.statusProgress").formatted(
+                Log.translate("bedrock.hud.phase." + status.phase()),
+                String.format(java.util.Locale.ROOT, "%.1f", status.progressPercent()),
+                status.structureCount(), status.mtStructureCount(), status.lcgStructureCount(),
+                status.elapsedMillis() / 1000, status.remainingMillis() / 1000), ChatFormatting.GRAY);
         return 0;
     }
 
@@ -156,6 +163,19 @@ public class BedrockCommand extends ClientCommand {
         BedrockVersion v = Config.get().getBedrockVersion();
         sendFeedback(Log.translate("bedrock.startManual").formatted(data.size(), v.label), ChatFormatting.GREEN);
         storage.bedrockCracker.start(data, v);
+        return 0;
+    }
+
+    private int restart(CommandContext<FabricClientCommandSource> context) {
+        var storage = SeedCracker.get().getDataStorage();
+        var data = storage.getBedrockStructureData();
+        if (data.isEmpty()) {
+            sendFeedback(Log.translate("bedrock.noData"), ChatFormatting.RED);
+            return 0;
+        }
+        BedrockVersion v = Config.get().getBedrockVersion();
+        storage.bedrockCracker.restart(data, v);
+        sendFeedback(Log.translate("bedrock.restart").formatted(data.size(), v.label), ChatFormatting.YELLOW);
         return 0;
     }
 

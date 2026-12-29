@@ -18,6 +18,16 @@ public class BedrockCracker {
     private volatile boolean stop = false;
     private volatile List<Integer> candidates = Collections.synchronizedList(new ArrayList<>());
     private volatile List<Long> lcgCandidates = Collections.synchronizedList(new ArrayList<>());
+    private final AtomicLong progressChecked = new AtomicLong();
+    private volatile long progressTotal;
+    private volatile long startedAt;
+    private volatile long phaseStartedAt;
+    private volatile int structureCount;
+    private volatile int mtStructureCount;
+    private volatile int lcgStructureCount;
+    private volatile String phase = "idle";
+    private volatile String outcome = "idle";
+    private volatile RunRequest pendingRun;
 
     public boolean isRunning() {
         return running.get();
@@ -35,6 +45,29 @@ public class BedrockCracker {
         stop = true;
     }
 
+    public synchronized void restart(List<BedrockStructureData> data, BedrockVersion version) {
+        RunRequest request = new RunRequest(List.copyOf(data), version, null);
+        if (running.get()) {
+            pendingRun = request;
+            stop = true;
+        } else {
+            start(request.data, request.version);
+        }
+    }
+
+    public Status getStatus() {
+        long checked = progressChecked.get();
+        long elapsed = startedAt == 0 ? 0 : Math.max(0, System.currentTimeMillis() - startedAt);
+        long remaining = 0;
+        if (running.get() && checked > 0 && progressTotal > checked) {
+            long phaseElapsed = Math.max(0, System.currentTimeMillis() - phaseStartedAt);
+            remaining = (long) ((phaseElapsed / (double) checked) * (progressTotal - checked));
+        }
+        return new Status(running.get(), phase, outcome, checked, progressTotal,
+                structureCount, mtStructureCount, lcgStructureCount,
+                candidates.size(), elapsed, remaining, startedAt != 0);
+    }
+
     public void start(List<BedrockStructureData> data, BedrockVersion version) {
         start(data, version, null);
     }
@@ -43,7 +76,7 @@ public class BedrockCracker {
      * @param knownLow32 when non-null, skips the MT19937 low-32 search and directly
      *                   derives bits 32-47 from any Java-LCG structure samples.
      */
-    public void start(List<BedrockStructureData> data, BedrockVersion version, Integer knownLow32) {
+    public synchronized void start(List<BedrockStructureData> data, BedrockVersion version, Integer knownLow32) {
         if (running.get()) {
             Log.warn("bedrock.alreadyRunning");
             return;
@@ -68,15 +101,28 @@ public class BedrockCracker {
 
         running.set(true);
         stop = false;
+        pendingRun = null;
         candidates = Collections.synchronizedList(new ArrayList<>());
         lcgCandidates = Collections.synchronizedList(new ArrayList<>());
+        progressChecked.set(0);
+        structureCount = mtData.size() + lcgData.size();
+        mtStructureCount = mtData.size();
+        lcgStructureCount = lcgData.size();
+        startedAt = System.currentTimeMillis();
+        phaseStartedAt = startedAt;
+        outcome = "running";
 
         if (knownLow32 != null) {
+            phase = "lcg";
+            phaseStartedAt = System.currentTimeMillis();
+            structureCount = lcgData.size();
+            mtStructureCount = 0;
+            progressTotal = 1L << 16;
             SERVICE.submit(() -> {
                 try {
                     deriveLcgSeeds(Collections.singletonList(knownLow32), lcgData);
                 } finally {
-                    running.set(false);
+                    finishRun();
                 }
             });
             return;
@@ -87,6 +133,9 @@ public class BedrockCracker {
             if (d.structure.isSpecial()) return 0;
             return d.structure.triangular ? 2 : 1;
         }).thenComparingInt(d -> d.structure.offsetRange()));
+        phase = "low32";
+        phaseStartedAt = System.currentTimeMillis();
+        progressTotal = 1L << 32;
         SERVICE.submit(() -> run(mtData, lcgData, version));
     }
 
@@ -100,9 +149,9 @@ public class BedrockCracker {
             int threads = Math.max(2, Runtime.getRuntime().availableProcessors());
             long chunk = total / threads;
             AtomicInteger doneThreads = new AtomicInteger(0);
-            AtomicLong checked = new AtomicLong(0);
+            AtomicLong checked = progressChecked;
             AtomicLong nextReport = new AtomicLong(1L << 28);
-            long startTime = System.currentTimeMillis();
+            long startTime = startedAt;
 
             for (int t = 0; t < threads; t++) {
                 final long start = t * chunk;
@@ -121,7 +170,7 @@ public class BedrockCracker {
                                 Log.printSeed("bedrock.foundSeed", Integer.toUnsignedLong(seed));
                             }
                             local++;
-                            if ((local & ((1L << 20) - 1)) == 0) {
+                            if ((local & ((1L << 16) - 1)) == 0) {
                                 long c = checked.addAndGet(local);
                                 local = 0;
                                 long threshold = nextReport.get();
@@ -138,8 +187,10 @@ public class BedrockCracker {
                     } finally {
                         if (doneThreads.incrementAndGet() == threads) {
                             if (stop) {
-                                running.set(false);
+                                finishRun();
                             } else if (candidates.isEmpty()) {
+                                phase = "done";
+                                outcome = "done";
                                 running.set(false);
                                 Log.error("bedrock.none");
                             } else {
@@ -158,13 +209,19 @@ public class BedrockCracker {
                                     }
                                 }
                                 if (lcgData.isEmpty()) {
+                                    phase = "done";
+                                    outcome = "done";
                                     running.set(false);
                                 } else {
+                                    phase = "lcg";
+                                    phaseStartedAt = System.currentTimeMillis();
+                                    progressChecked.set(0);
+                                    progressTotal = (long) candidates.size() << 16;
                                     SERVICE.submit(() -> {
                                         try {
                                             deriveLcgSeeds(new ArrayList<>(candidates), lcgData);
                                         } finally {
-                                            running.set(false);
+                                            finishRun();
                                         }
                                     });
                                 }
@@ -174,6 +231,8 @@ public class BedrockCracker {
                 });
             }
         } catch (Exception e) {
+            phase = "error";
+            outcome = "error";
             running.set(false);
             e.printStackTrace();
             Log.error("bedrock.error");
@@ -189,7 +248,9 @@ public class BedrockCracker {
         if (lcgData.isEmpty()) return;
         Log.warn("bedrock.lcgStart", low32Candidates.size(), lcgData.size());
         int shown = 0;
-        for (int low32 : low32Candidates) {
+        long checked = 0;
+        for (int lowIndex = 0; lowIndex < low32Candidates.size(); lowIndex++) {
+            int low32 = low32Candidates.get(lowIndex);
             if (stop) break;
             long low = Integer.toUnsignedLong(low32);
             for (int h16 = 0; h16 < 65536 && !stop; h16++) {
@@ -207,8 +268,43 @@ public class BedrockCracker {
                         shown++;
                     }
                 }
+                if ((h16 & 255) == 255) {
+                    progressChecked.addAndGet(256);
+                    checked += 256;
+                }
             }
         }
+        long totalChecked = (long) low32Candidates.size() << 16;
+        if (!stop && checked < totalChecked) progressChecked.set(totalChecked);
         Log.warn("bedrock.lcgDone", lcgCandidates.size());
+    }
+
+    private synchronized void finishRun() {
+        RunRequest next = pendingRun;
+        pendingRun = null;
+        if (next != null) {
+            running.set(false);
+            start(next.data, next.version, next.knownLow32);
+            return;
+        }
+        running.set(false);
+        if (stop) {
+            phase = "stopped";
+            outcome = "stopped";
+        } else {
+            phase = "done";
+            outcome = "done";
+        }
+    }
+
+    private record RunRequest(List<BedrockStructureData> data, BedrockVersion version, Integer knownLow32) {
+    }
+
+    public record Status(boolean running, String phase, String outcome, long checked, long total,
+                         int structureCount, int mtStructureCount, int lcgStructureCount,
+                         int candidateCount, long elapsedMillis, long remainingMillis, boolean started) {
+        public double progressPercent() {
+            return total <= 0 ? 0 : Math.min(100.0, checked * 100.0 / total);
+        }
     }
 }
