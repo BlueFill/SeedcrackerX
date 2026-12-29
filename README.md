@@ -1,4 +1,7 @@
-## Only this github project and the curseforge page 'SeedCracker_X' are official, all other sources should be treated as potential MALWARE
+# IMPORTANT: **THIS** IS **NOT** The official Project!!!
+Forked from `https://github.com/19MisterX98/SeedcrackerX`
+
+## ~~Only this github project and~~ the curseforge page 'SeedCracker_X' are official, all other sources should be treated as potential MALWARE
 
 # SeedCrackerX [![Github All Releases](https://img.shields.io/github/downloads/19MisterX98/SeedCrackerX/total.svg)]
 
